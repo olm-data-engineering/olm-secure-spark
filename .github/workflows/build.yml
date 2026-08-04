@@ -1,0 +1,138 @@
+name: build
+
+# Validation only — this workflow never pushes an image.
+#
+# The released artifact is built and published by an internal Azure DevOps
+# pipeline (see CONTRIBUTING.md). Having two systems publish the same tag from
+# two different sources would leave no guarantee they agree, so this one exists
+# purely to give contributors fast feedback: does it build, does the runtime
+# guard pass, and did the change introduce a vulnerability.
+#
+# Because nothing here needs credentials, pull requests from forks run exactly
+# like branch pushes. GitHub withholds secrets from fork workflows, which would
+# silently break any job that needed them — this design sidesteps that entirely.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Least privilege. This workflow only reads the repository.
+permissions:
+  contents: read
+
+# A second push to the same PR makes the first run irrelevant — don't burn
+# runner minutes finishing it. The 456 MB tarball download makes these runs
+# expensive enough to care.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  hygiene:
+    name: repository hygiene
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # This repository has been broken by exactly these two mistakes before, so
+      # they are checked mechanically rather than left to review.
+      - name: No distribution tarballs committed
+        run: |
+          if git ls-files | grep -Ei '\.(tgz|tar\.gz)$'; then
+            echo "::error::Distribution tarballs must not be committed."
+            echo "spark-4.0.1-bin-without-hadoop.tgz is 434.9 MB and GitHub rejects"
+            echo "files over 100 MB. The Dockerfile fetches them via ADD --checksum."
+            exit 1
+          fi
+          echo "ok: no tarballs tracked"
+
+      - name: No file over 90 MB
+        run: |
+          big=$(find . -path ./.git -prune -o -type f -size +90M -print)
+          if [ -n "$big" ]; then
+            echo "::error::File(s) approaching GitHub's 100 MB hard limit:"
+            echo "$big"
+            exit 1
+          fi
+          echo "ok: no oversized files"
+
+      # A 404 page saved under a .jar name is still a file. That shipped once and
+      # left the image with no lz4 codec while appearing to have one.
+      - name: Every jar is a real zip archive
+        run: |
+          fail=0
+          count=0
+          for j in Packages/*.jar; do
+            count=$((count + 1))
+            if ! unzip -tqq "$j" >/dev/null 2>&1; then
+              echo "::error file=$j::Not a valid zip archive ($(stat -c%s "$j") bytes)."
+              fail=1
+            fi
+          done
+          if [ "$fail" -ne 0 ]; then exit 1; fi
+          echo "ok: $count jars are valid archives"
+
+  build:
+    name: build and scan
+    runs-on: ubuntu-latest
+    needs: hygiene
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      # The Dockerfile's final stage runs the runtime guard: it loads
+      # org.slf4j.Logger and the lz4 codec, constructs a Hadoop Configuration,
+      # and requires spark-submit to report Spark 4.0.1 on Scala 2.13. A
+      # classpath regression therefore fails *here*, not in someone's cluster.
+      #
+      # Single platform and load:true so the scanner can read the result. The
+      # released image is multi-arch; that is the internal pipeline's job.
+      - name: Build image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          load: true
+          tags: olm-secure-spark:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Show what the image actually contains
+        run: |
+          docker run --rm --entrypoint sh olm-secure-spark:ci -c \
+            '/opt/spark/bin/spark-submit --version 2>&1 | head -12'
+          echo "--- jars ---"
+          docker run --rm --entrypoint sh olm-secure-spark:ci -c \
+            'ls /opt/spark/jars | wc -l'
+
+      # Two scans on purpose.
+      #
+      # The first mirrors the internal release gate, which fails on CRITICAL
+      # only. If this one goes red, the change cannot ship.
+      - name: Trivy — release gate (fails on CRITICAL)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: olm-secure-spark:ci
+          severity: CRITICAL
+          scanners: vuln
+          ignore-unfixed: false
+          exit-code: '1'
+          format: table
+
+      # The second is informational. HIGH findings against this image are almost
+      # always libraries shaded inside a third-party uber-jar with no patched
+      # release to move to (see "Known accepted findings" in the README), so
+      # failing on them would block every PR for reasons no PR can fix. Read the
+      # count, compare it against the README, and say what changed in your PR.
+      - name: Trivy — full HIGH/CRITICAL report (informational)
+        if: always()
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: olm-secure-spark:ci
+          severity: HIGH,CRITICAL
+          scanners: vuln
+          exit-code: '0'
+          format: table
