@@ -52,7 +52,7 @@ is fine — that is not a disclosure.
 Please include:
 
 - the exact image tag (`docker inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' <image>`)
-- the architecture (`docker buildx imagetools inspect olm/olm-secure-spark:<tag>`)
+- the architecture (`docker buildx imagetools inspect olmdataengineering/olm-secure-spark:<tag>`)
 - for a scanner finding: the scanner and version, the CVE, and the **jar path** it
   points at
 

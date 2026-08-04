@@ -19,8 +19,8 @@ Base     alpine:3.20
 ## Using the image
 
 ```bash
-docker pull olm/olm-secure-spark:4.0.1
-docker run --rm olm/olm-secure-spark:4.0.1 spark-submit --version
+docker pull olmdataengineering/olm-secure-spark:4.0.1
+docker run --rm olmdataengineering/olm-secure-spark:4.0.1 spark-submit --version
 ```
 
 The image is multi-arch (`linux/amd64`, `linux/arm64`). `tini` is the entrypoint,
@@ -95,7 +95,7 @@ jackson/jline/jetty, and a Spark release bumping Jetty.
 ## Building locally
 
 ```bash
-docker build -t olm/olm-secure-spark:4.0.1 .
+docker build -t olmdataengineering/olm-secure-spark:4.0.1 .
 ```
 
 That is the whole procedure. The Spark and Scala distribution tarballs are not
