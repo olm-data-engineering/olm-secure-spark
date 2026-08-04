@@ -1,0 +1,118 @@
+# olm-secure-spark
+
+A hardened, offline-built Apache Spark 4.0.1 base image, published by the OpenLM
+Data Engineering team.
+
+It exists so Spark workloads — ours and our customers' — start from a base whose
+third-party jar set has been deliberately curated rather than inherited. Vulnerable
+jars shipped in the upstream Spark distribution are stripped and replaced with
+version-consistent, patched equivalents.
+
+```
+Spark    4.0.1
+Scala    2.13.16
+Java     OpenJDK 17
+Hadoop   3.4.3 (shaded client pair; -without-hadoop distribution + explicit SPARK_DIST_CLASSPATH)
+Base     alpine:3.20
+```
+
+## Using the image
+
+```bash
+docker pull olm/olm-secure-spark:4.0.1
+docker run --rm olm/olm-secure-spark:4.0.1 spark-submit --version
+```
+
+The image is multi-arch (`linux/amd64`, `linux/arm64`). `tini` is the entrypoint,
+so it is safe to fork background processes inside a container without accumulating
+zombies.
+
+`SPARK_HOME` is `/opt/spark`. Permissions are OpenShift-friendly: `/opt` and `/tmp`
+are group-0 writable and `/etc/passwd` is group-writable, so the image runs correctly
+under an arbitrary injected UID.
+
+## What is hardened
+
+The build strips jars from the upstream distribution and replaces them from
+`Packages/`, a curated set held in version control:
+
+| Component | Shipped version |
+|---|---|
+| netty (all modules) | 4.1.136.Final |
+| jackson (core, databind, annotations, yaml, jsr310, scala) | 2.18.9 |
+| log4j (api, core, 1.2-api, layout-template-json, slf4j2-impl) | 2.25.4 |
+| jline | 3.30.14 |
+| postgresql | 42.7.12 |
+| kafka-clients | 3.9.2 |
+| commons-configuration2 | 2.15.0 |
+| hadoop-client-api / hadoop-client-runtime | 3.4.3 |
+| lz4-java | 1.8.1 (`at.yawk.lz4`) |
+| slf4j-api | 2.0.16 |
+
+Three details worth knowing:
+
+**Version consistency is enforced by stripping whole families.** Where Spark ships a
+full set — jackson's six modules, log4j's five — the Dockerfile removes all of them
+and lets `Packages/` supply one coherent version. Leaving one behind puts two copies
+of a library on the classpath, and which one wins depends on `jars/*` wildcard
+iteration order, which varies by host.
+
+**JLine is patched surgically, not upgraded.** CVE-2026-56740 and CVE-2026-56741 are
+only fixed in the jline 4.x line, which breaks the Scala 2.13 REPL. The vulnerable
+code is entirely within the `jline-remote-telnet` module — a Telnet *server* that
+neither Spark nor the Scala REPL ever starts — so the build deletes those classes
+from the jar and stays on the API-compatible 3.30.14.
+
+**The build asserts the runtime actually starts.** Because this image is assembled by
+*deleting* jars, its most likely defect is a missing class — and a missing jar has no
+CVE, so no scanner will ever report one. The final stage compiles and runs a probe
+that loads `org.slf4j.Logger`, loads the lz4 codec, and *constructs* a Hadoop
+`Configuration` (which parses `core-default.xml`, exercising the shaded XML parser),
+then requires `spark-submit --version` to report Spark 4.0.1 on Scala 2.13. A
+classpath mistake fails the build instead of a job in your cluster.
+
+## Known accepted findings
+
+This image is scanned with Trivy on every build. It currently reports **13 HIGH, 0
+CRITICAL**. Every one is a library shaded *inside* a third-party uber-jar, already on
+the newest available upstream release — none can be fixed by swapping a jar in
+`Packages/`:
+
+| Count | Shaded inside | Libraries |
+|---|---|---|
+| 7 | `hadoop-client-runtime-3.4.3.jar` | jackson-core 2.12.7 (×2), jackson-databind 2.12.7.1 (×2), jline-remote-telnet 3.9.0 (×2), jetty-http 9.4.57 |
+| 3 | `parquet-jackson-1.17.0.jar` | jackson-core 2.18.6, jackson-databind 2.18.6 (×2) |
+| 2 | `spark-core_2.13-4.0.1.jar` | jetty-http 11.0.24, jetty-security 11.0.24 |
+| 1 | `lz4-java-1.8.1.jar` | CVE-2025-66566 — no fix exists in any release |
+
+The directly-shipped `jackson-*` jars are patched at 2.18.9 and remain gated; the
+entries above are Parquet's and Hadoop's own relocated copies. Hadoop is on 3.4.3,
+the newest 3.4.x — moving there from 3.4.1 removed a CRITICAL (avro 1.9.2,
+CVE-2024-47561) plus two HIGHs. The remainder clear when upstream ships a Parquet
+build against jackson >= 2.18.8, a Hadoop client that refreshes its shaded
+jackson/jline/jetty, and a Spark release bumping Jetty.
+
+## Building locally
+
+```bash
+docker build -t olm/olm-secure-spark:4.0.1 .
+```
+
+That is the whole procedure. The Spark and Scala distribution tarballs are not
+committed — `spark-4.0.1-bin-without-hadoop.tgz` is 434.9 MB, over GitHub's hard
+100 MB per-file limit — so the Dockerfile pulls them at build time with
+`ADD --checksum=sha256:...`. BuildKit verifies the hash before the layer is
+committed, and the build fails loudly on a mismatch. Expect the first build to
+download ~456 MB; subsequent builds hit the layer cache.
+
+Requires BuildKit (the Dockerfile declares `# syntax=docker/dockerfile:1.7`).
+
+## Contributing
+
+Issues and pull requests are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). Note
+that this repository is a published mirror of an internal build; accepted changes are
+ported into the internal pipeline by a maintainer rather than merged directly.
+
+## License
+
+Apache License 2.0 — see [LICENSE](LICENSE) and [NOTICE](NOTICE).

@@ -1,0 +1,17 @@
+# Distribution tarballs — fetched by ./fetch-artifacts.sh, never committed.
+# spark-4.0.1-bin-without-hadoop.tgz is 434.9 MB; GitHub hard-rejects any file
+# over 100 MB, and a rejected push after a large commit is painful to unwind.
+*.tgz
+*.tar.gz
+*.part
+
+# The curated jar set in Packages/ IS committed on purpose — it is the
+# security-reviewed artifact set, and every file is well under the size limit.
+# This negation keeps a stray *.jar elsewhere in the tree from sneaking in.
+*.jar
+!Packages/*.jar
+
+# Local build scratch
+.DS_Store
+Thumbs.db
+*.log

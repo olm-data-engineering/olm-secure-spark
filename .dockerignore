@@ -1,0 +1,12 @@
+# Keep the build context to what the Dockerfile actually COPYs: Packages/.
+# The distribution tarballs are fetched by ADD at build time, not from context.
+# Everything else is documentation or git metadata and only slows the upload.
+.git
+.gitignore
+.github
+README.md
+CONTRIBUTING.md
+LICENSE
+NOTICE
+*.tgz
+*.log

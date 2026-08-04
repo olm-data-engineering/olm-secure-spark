@@ -1,0 +1,9 @@
+# Normalise line endings. This repository is authored on Windows but every
+# consumer of it is Linux — the Dockerfile's RUN continuations and the shell
+# fragments inside them must arrive as LF.
+* text=auto eol=lf
+
+# Never touch binaries.
+*.jar binary
+*.tgz binary
+*.tar.gz binary

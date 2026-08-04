@@ -1,0 +1,66 @@
+olm-secure-spark
+Copyright 2026 OpenLM
+
+This product includes software developed at
+The Apache Software Foundation (https://www.apache.org/).
+
+--------------------------------------------------------------------------------
+Redistributed components
+--------------------------------------------------------------------------------
+
+This container image redistributes, in unmodified binary form except where noted,
+the following third-party software. Each remains under its own license; inclusion
+here does not alter those terms.
+
+Apache License 2.0
+  Apache Spark 4.0.1                  https://spark.apache.org/
+  Apache Hadoop client libraries 3.4.1 https://hadoop.apache.org/
+  Apache Kafka clients 3.9.2          https://kafka.apache.org/
+  Apache Log4j 2.25.4                 https://logging.apache.org/log4j/
+  Apache Commons (lang3, configuration2, pool2)
+  Apache Derby 10.17.1.0              https://db.apache.org/derby/
+  Apache Ivy 2.5.2                    https://ant.apache.org/ivy/
+  Apache ZooKeeper 3.9.5              https://zookeeper.apache.org/
+  Apache Parquet (parquet-jackson 1.17.0)
+  Jackson 2.18.9                      https://github.com/FasterXML/jackson
+  Netty 4.1.136.Final                 https://netty.io/
+  Google Gson 2.10.1                  https://github.com/google/gson
+  RE2/J 1.7                           https://github.com/google/re2j
+  MongoDB Spark Connector 10.5.0      https://www.mongodb.com/docs/spark-connector/
+  Microsoft JDBC Driver for SQL Server 12.4.3
+  Apache Spark MSSQL Connector 1.4.0
+
+BSD 3-Clause
+  Scala 2.13.16                       https://www.scala-lang.org/
+  JLine 3.30.14                       https://github.com/jline/jline3
+  PostgreSQL JDBC Driver 42.7.12      https://jdbc.postgresql.org/
+
+Eclipse Public License 2.0 / Apache License 2.0 (dual)
+  Jakarta RESTful WS client (jersey-client 3.1.10)
+
+GNU GPL v2 with Classpath Exception
+  OpenJDK 17                          https://openjdk.org/
+
+MIT
+  Alpine Linux base packages          https://alpinelinux.org/
+  tini                                https://github.com/krallin/tini
+
+--------------------------------------------------------------------------------
+Modifications
+--------------------------------------------------------------------------------
+
+The following third-party artifacts are redistributed in modified form:
+
+  JLine 3.30.14 — the classes under org/jline/builtins/telnet/ and the Maven
+  metadata under META-INF/maven/org.jline/jline-remote-telnet/ have been removed
+  from the jar to eliminate CVE-2026-56740 and CVE-2026-56741. No other classes
+  are altered. See the Dockerfile for the exact operation.
+
+  Apache Spark 4.0.1 — a subset of the jars shipped in the upstream binary
+  distribution has been removed and, in most cases, replaced with a patched
+  version of the same library. See the Dockerfile stage 1 strip list for the
+  complete set of removals.
+
+Full license texts for the components above are available from the upstream
+project URLs listed. The Apache License 2.0, under which this image itself is
+released, is in the LICENSE file.
