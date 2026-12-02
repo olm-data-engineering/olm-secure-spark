@@ -42,8 +42,8 @@ jobs:
         run: |
           if git ls-files | grep -Ei '\.(tgz|tar\.gz)$'; then
             echo "::error::Distribution tarballs must not be committed."
-            echo "spark-4.0.1-bin-without-hadoop.tgz is 434.9 MB and GitHub rejects"
-            echo "files over 100 MB. The Dockerfile fetches them via ADD --checksum."
+            echo "spark-4.0.5-bin-without-hadoop.tgz is ~435 MB and GitHub rejects"
+            echo "files over 100 MB. The Dockerfile fetches them at build time (checksum-pinned)."
             exit 1
           fi
           echo "ok: no tarballs tracked"
@@ -85,7 +85,7 @@ jobs:
 
       # The Dockerfile's final stage runs the runtime guard: it loads
       # org.slf4j.Logger and the lz4 codec, constructs a Hadoop Configuration,
-      # and requires spark-submit to report Spark 4.0.1 on Scala 2.13. A
+      # and requires spark-submit to report Spark 4.0.5 on Scala 2.13. A
       # classpath regression therefore fails *here*, not in someone's cluster.
       #
       # Single platform and load:true so the scanner can read the result. The
@@ -113,7 +113,7 @@ jobs:
       # The first mirrors the internal release gate, which fails on CRITICAL
       # only. If this one goes red, the change cannot ship.
       - name: Trivy — release gate (fails on CRITICAL)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: olm-secure-spark:ci
           severity: CRITICAL
@@ -129,7 +129,7 @@ jobs:
       # count, compare it against the README, and say what changed in your PR.
       - name: Trivy — full HIGH/CRITICAL report (informational)
         if: always()
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: olm-secure-spark:ci
           severity: HIGH,CRITICAL

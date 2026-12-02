@@ -28,7 +28,7 @@ repository checked out under a subdirectory, so its `COPY` instructions carry a 
 prefix that the version here does not.
 
 **How the tarballs arrive.** Here, the Spark and Scala distributions are fetched at
-build time via `ADD --checksum=sha256:...`. Internally they are vendored in the
+build time and verified against pinned SHA256 checksums. Internally they are vendored in the
 repository and pulled in with `COPY`. That is deliberate, not an oversight: the
 internal pipeline runs under a build-time SLA, and an upstream outage during a
 release window must not become a failed build. Both paths produce identical bytes —
