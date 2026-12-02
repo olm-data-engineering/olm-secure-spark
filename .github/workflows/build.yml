@@ -113,7 +113,7 @@ jobs:
       # The first mirrors the internal release gate, which fails on CRITICAL
       # only. If this one goes red, the change cannot ship.
       - name: Trivy — release gate (fails on CRITICAL)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: olm-secure-spark:ci
           severity: CRITICAL
@@ -129,7 +129,7 @@ jobs:
       # count, compare it against the README, and say what changed in your PR.
       - name: Trivy — full HIGH/CRITICAL report (informational)
         if: always()
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: olm-secure-spark:ci
           severity: HIGH,CRITICAL
