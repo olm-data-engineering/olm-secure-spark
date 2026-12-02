@@ -42,7 +42,7 @@ jobs:
         run: |
           if git ls-files | grep -Ei '\.(tgz|tar\.gz)$'; then
             echo "::error::Distribution tarballs must not be committed."
-            echo "spark-4.0.1-bin-without-hadoop.tgz is 434.9 MB and GitHub rejects"
+            echo "spark-4.0.5-bin-without-hadoop.tgz is ~435 MB and GitHub rejects"
             echo "files over 100 MB. The Dockerfile fetches them via ADD --checksum."
             exit 1
           fi
@@ -85,7 +85,7 @@ jobs:
 
       # The Dockerfile's final stage runs the runtime guard: it loads
       # org.slf4j.Logger and the lz4 codec, constructs a Hadoop Configuration,
-      # and requires spark-submit to report Spark 4.0.1 on Scala 2.13. A
+      # and requires spark-submit to report Spark 4.0.5 on Scala 2.13. A
       # classpath regression therefore fails *here*, not in someone's cluster.
       #
       # Single platform and load:true so the scanner can read the result. The
