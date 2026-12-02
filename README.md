@@ -104,9 +104,10 @@ docker build -t olmdataengineering/olm-secure-spark:4.0.5 .
 
 That is the whole procedure. The Spark and Scala distribution tarballs are not
 committed — `spark-4.0.5-bin-without-hadoop.tgz` is ~435 MB, over GitHub's hard
-100 MB per-file limit — so the Dockerfile pulls them at build time with
-`ADD --checksum=sha256:...`. BuildKit verifies the hash before the layer is
-committed, and the build fails loudly on a mismatch. Expect the first build to
+100 MB per-file limit — so the Dockerfile pulls them at build time and verifies
+each against a pinned SHA256 (Scala via `ADD --checksum`, Spark via `curl` +
+`sha256sum -c`, trying the fast `dlcdn.apache.org` CDN before the throttled
+`archive.apache.org`). The build fails loudly on a mismatch. Expect the first build to
 download ~456 MB; subsequent builds hit the layer cache.
 
 Requires BuildKit (the Dockerfile declares `# syntax=docker/dockerfile:1.7`).

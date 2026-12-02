@@ -6,12 +6,13 @@
 FROM alpine:3.24 AS prepare
 
 ARG SPARK_VERSION=4.0.5
+ARG SPARK_SHA256=6c0fa122437d1c07fad2ed57fd56279179db5e619f95726a774c9c4102a02cb8
 ARG SCALA_VERSION=2.13.16
 
-RUN apk add --no-cache tar
+RUN apk add --no-cache tar curl
 
 # ----- Fetch distribution tarballs -----
-# Downloaded at build time and verified by BuildKit against a pinned SHA256.
+# Downloaded at build time and verified against a pinned SHA256.
 # They are deliberately not committed here: spark-4.0.5-bin-without-hadoop.tgz is
 # ~435 MB, over GitHub's hard 100 MB per-file limit.
 #
@@ -28,8 +29,25 @@ RUN apk add --no-cache tar
 # ADD does not auto-extract remote archives, so the tar steps below still apply.
 ADD --checksum=sha256:937f743be315302caad15be99ab1ca425ff7e63f15ef5790db6c81bb49543256 \
     https://github.com/scala/scala/releases/download/v${SCALA_VERSION}/scala-${SCALA_VERSION}.tgz /tmp/
-ADD --checksum=sha256:6c0fa122437d1c07fad2ed57fd56279179db5e619f95726a774c9c4102a02cb8 \
-    https://archive.apache.org/dist/spark/spark-${SPARK_VERSION}/spark-${SPARK_VERSION}-bin-without-hadoop.tgz /tmp/
+
+# Spark: try the Apache CDN first, fall back to archive.apache.org.
+# archive.apache.org is heavily throttled (~100 KB/s, an hour+ for this tarball,
+# and worse from shared CI runner IPs). dlcdn.apache.org is fast but only carries
+# *current* releases, so once a newer 4.0.x ships this version moves to the archive
+# alone — hence the fallback. ADD takes a single URL, so this uses curl and checks
+# the pinned SHA256 itself; a mismatch from either source fails the build.
+RUN set -eu; \
+    f="spark-${SPARK_VERSION}-bin-without-hadoop.tgz"; \
+    for base in https://dlcdn.apache.org/spark https://archive.apache.org/dist/spark; do \
+        echo "fetching ${base}/spark-${SPARK_VERSION}/${f}"; \
+        if curl -fsSL --retry 3 --connect-timeout 30 -o "/tmp/${f}" \
+               "${base}/spark-${SPARK_VERSION}/${f}" \
+           && echo "${SPARK_SHA256}  /tmp/${f}" | sha256sum -c -; then \
+            exit 0; \
+        fi; \
+        rm -f "/tmp/${f}"; \
+    done; \
+    echo "FATAL: could not fetch ${f} with sha256 ${SPARK_SHA256}"; exit 1
 
 # ----- Extract Scala -----
 RUN tar -xzf /tmp/scala-${SCALA_VERSION}.tgz -C /opt \
