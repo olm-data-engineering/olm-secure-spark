@@ -21,9 +21,13 @@ RUN apk add --no-cache tar
 # a failed build. Both paths produce the same bytes — the checksums below are the
 # contract between them. If you change a version here, change it there too.
 #
+# Scala is fetched from the scala/scala GitHub release: downloads.lightbend.com now
+# answers 403, which surfaced as a checksum mismatch. The GitHub asset is
+# byte-identical — same SHA256 as the Lightbend copy.
+#
 # ADD does not auto-extract remote archives, so the tar steps below still apply.
 ADD --checksum=sha256:937f743be315302caad15be99ab1ca425ff7e63f15ef5790db6c81bb49543256 \
-    https://downloads.lightbend.com/scala/${SCALA_VERSION}/scala-${SCALA_VERSION}.tgz /tmp/
+    https://github.com/scala/scala/releases/download/v${SCALA_VERSION}/scala-${SCALA_VERSION}.tgz /tmp/
 ADD --checksum=sha256:26026549e3427d46097c07ba8dab89f13ca55caaf205589320373a91b4ad77c3 \
     https://archive.apache.org/dist/spark/spark-${SPARK_VERSION}/spark-${SPARK_VERSION}-bin-without-hadoop.tgz /tmp/
 
